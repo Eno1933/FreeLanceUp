@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Client\DashboardController as ClientDashboardController;
 use App\Http\Controllers\Freelancer\DashboardController as FreelancerDashboardController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -17,10 +18,25 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
+// --- Google OAuth Routes ---
+Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('google.redirect');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
+// --- Role Selection Routes (Setelah Google Callback) ---
+Route::middleware('guest')->group(function () {
+    Route::get('/select-role', [GoogleAuthController::class, 'showRoleSelection'])->name('select.role');
+    Route::post('/select-role', [GoogleAuthController::class, 'processRoleSelection'])->name('select.role.process');
+});
+
 // --- Redirect Dashboard Berdasarkan Role ---
 Route::get('/dashboard', function () {
     $user = Auth::user();
-    
+
+    // Jika user tidak punya role (seharusnya tidak terjadi karena sudah dicegah)
+    if (!$user->role) {
+        return redirect()->route('select.role');
+    }
+
     if ($user->role === 'admin') {
         return redirect()->route('admin.dashboard');
     } elseif ($user->role === 'freelancer') {
@@ -40,13 +56,11 @@ Route::middleware('auth')->group(function () {
 // --- Grup Route Khusus CLIENT ---
 Route::middleware(['auth', 'role:client'])->prefix('client')->name('client.')->group(function () {
     Route::get('/dashboard', [ClientDashboardController::class, 'index'])->name('dashboard');
-    // Tambahan route client lainnya nanti (post project, my projects, dll)
 });
 
 // --- Grup Route Khusus FREELANCER ---
 Route::middleware(['auth', 'role:freelancer'])->prefix('freelancer')->name('freelancer.')->group(function () {
     Route::get('/dashboard', [FreelancerDashboardController::class, 'index'])->name('dashboard');
-    // Tambahan route freelancer lainnya nanti (browse projects, proposals, dll)
 });
 
 // --- Grup Route Khusus ADMIN ---
@@ -57,4 +71,4 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 });
 
 // --- Auth Routes (Login, Register, dll dari Laravel Breeze) ---
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';

@@ -10,7 +10,13 @@ class RoleMiddleware
 {
     public function handle(Request $request, Closure $next, string $role): Response
     {
-        if (! $request->user() || $request->user()->role !== $role) {
+        $user = $request->user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->role !== $role) {
             abort(403, 'Akses ditolak. Role tidak sesuai.');
         }
 
